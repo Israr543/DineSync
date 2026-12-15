@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+tmp/
+test-results/
+playwright-report/
+coverage/
+*.log
+.pgdata/
+.local/
+k8s/secret.yaml
+.DS_Store

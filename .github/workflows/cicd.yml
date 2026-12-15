@@ -1,0 +1,96 @@
+name: DineSync CI and delivery
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dinesync-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dinesync
+          POSTGRES_DB: dinesync_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U dinesync" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://dinesync@127.0.0.1:5432/dinesync_test
+      APP_URL: http://localhost:3100
+      DEMO_MODE: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Generate isolated test credentials
+        run: echo "DEMO_PASSWORD=$(openssl rand -hex 15)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run db:generate && npm run db:migrate && npm run db:seed
+      - run: npm run lint && npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build
+      - name: Build non-root image
+        run: docker build -t dinesync:ci -f docker/Dockerfile .
+      - name: Scan runtime image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: dinesync:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+      - name: Export scanned image for main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save dinesync:ci | gzip > /tmp/dinesync.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: scanned-image
+          path: /tmp/dinesync.tar.gz
+          retention-days: 1
+  publish-and-deploy:
+    needs: quality
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: scanned-image
+      - name: Push immutable release and latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          short=${GITHUB_SHA::8}
+          docker load -i dinesync.tar.gz
+          docker tag dinesync:ci "$image:$short"
+          docker tag dinesync:ci "$image:latest"
+          docker push "$image:$short"
+          docker push "$image:latest"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:$short")
+          [[ "$digest" == "$image@sha256:"* ]]
+          echo "IMAGE=$digest" >> "$GITHUB_ENV"
+      - name: Publish desired digest for the in-cluster deployer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Deploy ${GITHUB_SHA::8}" --notes "$IMAGE"

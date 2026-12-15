@@ -1,0 +1,15 @@
+groups:
+  - name: dining
+    rules:
+      - alert: DineSyncServerErrors
+        expr: sum(rate(dinesync_http_requests_total{status=~"5.."}[2m])) / sum(rate(dinesync_http_requests_total[2m])) > 0.05
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: DineSync API error rate has exceeded 5 percent for two minutes
+      - alert: DineSyncUnavailable
+        expr: absent(up{job="dinesync"} == 1)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: No healthy DineSync metrics endpoints
