@@ -15,6 +15,7 @@ async function login(browser: Browser, role: string) {
   await p.getByRole('button', { name: 'Sign in' }).click()
   await p.waitForURL(
     '**/' + (role === 'owner' ? 'dashboard' : role === 'admin' ? 'admin' : 'staff/' + role),
+    { timeout: 30000, waitUntil: 'domcontentloaded' },
   )
   return p
 }

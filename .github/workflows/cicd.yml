@@ -26,7 +26,7 @@ jobs:
         options: --health-cmd "pg_isready -U dinesync" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       DATABASE_URL: postgresql://dinesync@127.0.0.1:5432/dinesync_test
-      APP_URL: http://localhost:3100
+      APP_URL: http://localhost:3110
       DEMO_MODE: "true"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -42,8 +42,8 @@ jobs:
       - run: npm run lint && npm run typecheck
       - run: npm test
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
       - run: npm run build
+      - run: npm run test:e2e
       - name: Build non-root image
         run: docker build -t dinesync:ci -f docker/Dockerfile .
       - name: Scan runtime image with Trivy

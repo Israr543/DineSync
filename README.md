@@ -64,10 +64,9 @@ npm test
 docker compose exec db createdb -U dinesync dinesync_test
 npx playwright install chromium
 node scripts/test-local.mjs
-npm run build
 ```
 
-Create the test database once. The local test wrapper targets only dinesync_test on the development host. It uses installed Chrome on Windows. On a clean machine with bundled Chromium set PLAYWRIGHT_CHROME to an empty value. The browser test port 3100 must be free. Plain npm test skips the database case unless DATABASE_URL ends in _test. CI uses a disposable PostgreSQL service.
+Create the test database once. The local test wrapper targets only dinesync_test on the development host. It uses installed Chrome on Windows. On a clean machine with bundled Chromium set PLAYWRIGHT_CHROME to an empty value. The browser suite starts the compiled standalone app on an unused localhost port 3110. The test wrapper builds it first. Plain npm test skips the database case unless DATABASE_URL ends in _test. CI uses a disposable PostgreSQL service.
 
 ## Implementation
 

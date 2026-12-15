@@ -9,15 +9,15 @@ export default defineConfig({
   timeout: 180000,
   expect: { timeout: 20000 },
   use: {
-    baseURL: process.env.APP_URL || 'http://localhost:3100',
+    baseURL: process.env.APP_URL || 'http://localhost:3110',
     channel: process.env.PLAYWRIGHT_CHROME ? 'chrome' : undefined,
     viewport: { width: 1440, height: 950 },
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npm run dev -- --port 3100',
-    url: 'http://localhost:3100/health',
-    reuseExistingServer: !process.env.CI,
+    command: 'node scripts/serve-test.mjs',
+    url: 'http://localhost:3110/health',
+    reuseExistingServer: false,
     timeout: 120000,
   },
 })

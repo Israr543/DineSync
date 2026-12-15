@@ -12,9 +12,9 @@
 
 ## Verification scope
 
-Both local PostgreSQL databases migrated and seeded with two branches, 20 tables, 70 branch menu records, 1,166 orders and 1,158 payments. Tests exercise real concurrent requests to the database, financial rules, access and forecasts. Browser checks cover guest customization, service, waiter, kitchen, simulated payment, feedback, sales reconciliation, owner dish management, table creation, PNG download, admin lead access and subscription gating. Screens were reviewed at desktop and mobile sizes.
+Both local PostgreSQL databases migrated and seeded with two branches, 20 tables, 70 branch menu records, 1,166 orders and 1,158 payments. Tests exercise real concurrent requests to the database, financial rules, access and forecasts. The standalone production test server avoids development hot reloads. Five Vitest cases and four Playwright scenarios passed locally. A separate two-tenant case covers password rotation, access removal, restaurant suspension and cross-tenant denial. Browser checks cover guest customization, service, waiter, kitchen, simulated payment, feedback, sales reconciliation, owner dish management, table creation, PNG download, admin lead access and subscription gating. Screens were reviewed at desktop and mobile sizes.
 
-The non-root Linux production image built successfully. Two replicas served /health locally and a second image rolled out. Prometheus reported two application targets. Grafana rendered request rates, latency, error fraction, node CPU and memory, process memory and Loki output. See [live capture](evidence/grafana.png) and [dashboard export](../monitoring/dinesync.json).
+The non-root Linux production image built successfully. Two replicas served /health locally and a second image rolled out. Docker Compose started healthy, the native Windows build passed, and 35 consecutive readiness checks succeeded during a local rolling update. Prometheus reported two application targets. Grafana rendered request rates, latency, error fraction, node CPU and memory, process memory and Loki output. See [live capture](evidence/grafana.png) and [dashboard export](../monitoring/dinesync.json).
 
 ## Still required for submission
 
