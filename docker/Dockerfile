@@ -10,6 +10,12 @@ FROM deps AS build
 COPY . .
 RUN npm run build && node_modules/.bin/esbuild prisma/seed.ts --bundle --platform=node --external:@prisma/client --outfile=/app/seed.cjs && node_modules/.bin/esbuild scripts/migrate.mjs --bundle --platform=node --external:pg-native --outfile=/app/migrate.cjs
 FROM base AS runtime
+# Keep build tooling in the builder and install current OS security fixes.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+    && node --version && ! command -v npm
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
