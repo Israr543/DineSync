@@ -17,6 +17,22 @@ The helper reads the private .env and streams a Secret to kubectl. PostgreSQL ha
 
 Visit [DineSync](http://localhost:31080), [readiness](http://localhost:31080/health), [metrics](http://localhost:31080/metrics) and [Grafana](http://localhost:31081/d/dinesync/service-health). Grafana credentials are in the private setup file described in the README. For Prometheus run `kubectl -n dinesync port-forward svc/metrics 9090:9090` and open http://localhost:9090/targets or /alerts. Request metrics begin on the first API call. Allow two or more scrape intervals for rates. Loki collects stdout and stderr using the shared Promtail daemon. Filter logs with the dashboard search field. The 5xx alert evaluates the two-minute error fraction and fires after two minutes above 5%. A second rule detects missing targets. These are local alert rules without external notification delivery.
 
+## Temporary HTTPS demo on Windows
+
+Use this optional helper on Windows x64 with the local Kubernetes deployment running on port 31080 and fictional data only. Anyone with the URL can interact with the demo, including submitting orders. Staff pages still require sign-in. The helper forwards application routes and the health check. It keeps the metrics endpoint, database and Grafana outside the tunnel.
+
+Run these commands in PowerShell from the project root after installing the Node dependencies with `npm ci`. The helper checks the SHA-256 of the [pinned cloudflared release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) before starting it.
+
+```powershell
+New-Item -ItemType Directory -Force -Path .local/public-demo | Out-Null
+Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe' -OutFile '.local/public-demo/cloudflared.exe'
+node scripts/public-demo.mjs
+```
+
+Keep the laptop online and the terminal open. Verify `/health` and `/demo` at the printed HTTPS address. Use the public dashboard to generate QR codes for that address. The tunnel uses [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) and changes address on restart. For a permanent deployment, see [Production preparation](#production-preparation).
+
+Press Ctrl+C to stop sharing or run `./scripts/stop-public-demo.ps1` in another PowerShell window. This leaves Kubernetes running. Keep the binary and runtime state in the ignored `.local/public-demo` folder.
+
 ## GitHub delivery
 
 Work on feature branches. Main requires an independent review, resolved conversations and the quality status check. Pull requests run installation, migration, seed, lint, types, Vitest, Playwright, production build, Docker and Trivy. Pushes to main repeat these checks. Only trusted main runs can upload and push the scanned image with latest and eight-character SHA tags to GHCR using the job-scoped GITHUB_TOKEN. The main workflow records its immutable digest in a GitHub release.

@@ -13,6 +13,8 @@ docker compose up --build
 
 The setup script creates an ignored .env once with random credentials. The container applies checked-in SQL migrations and seeds only when DEMO_MODE=true. Open [DineSync](http://localhost:3000), [guest demo](http://localhost:3000/demo) or [staff sign-in](http://localhost:3000/login). To use the installed local Kubernetes environment, use [the app on port 31080](http://localhost:31080) and [Grafana on 31081](http://localhost:31081/d/dinesync/service-health). Localhost links work only on the machine running the services.
 
+For a temporary public link to the local Kubernetes demo, follow the [Windows HTTPS demo instructions](docs/DEPLOYMENT.md#temporary-https-demo-on-windows). The address changes when you restart the tunnel.
+
 ### Developer installation
 
 The host and Compose web server both default to port 3000. Run one at a time. The development Postgres service binds only to 127.0.0.1 on port 55432. If you already run PostgreSQL, create an empty database and configure DATABASE_URL for it instead.
