@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: app, namespace: dinesync}
+data:
+  APP_URL: http://localhost:31080
+  DEMO_MODE: "true"
+  TRUST_PROXY: "false"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web, namespace: dinesync}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: dinesync}
+  template:
+    metadata:
+      labels: {app: dinesync}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /metrics
+        prometheus.io/port: "3000"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: web
+          image: dinesync:local
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 3000, name: http}]
+          resources:
+            requests: {cpu: 75m, memory: 156Mi}
+            limits: {memory: 640Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          envFrom:
+            - configMapRef: {name: app}
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: runtime, key: DATABASE_URL}}
+            - name: DEMO_PASSWORD
+              valueFrom: {secretKeyRef: {name: runtime, key: DEMO_PASSWORD, optional: true}}
+          startupProbe:
+            httpGet: {path: /live, port: http}
+            failureThreshold: 45
+            periodSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /live, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: dinesync}
+spec:
+  type: NodePort
+  selector: {app: dinesync}
+  ports: [{port: 80, targetPort: http, nodePort: 31080}]

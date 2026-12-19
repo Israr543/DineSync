@@ -1,0 +1,14 @@
+.git
+.env*
+.next
+tmp
+node_modules
+*.log
+*.tsbuildinfo
+.local
+test-results
+playwright-report
+docs
+monitoring
+k8s
+.github

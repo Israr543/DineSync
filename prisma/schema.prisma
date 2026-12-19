@@ -1,0 +1,419 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  WAITER
+  KITCHEN
+}
+
+enum Stage {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum Plan {
+  STARTER
+  PROFESSIONAL
+  PREMIUM
+}
+
+enum Method {
+  CASH
+  CARD
+  DIGITAL
+}
+
+enum RequestState {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum RequestType {
+  Water
+  Cutlery
+  Tissues
+  Assistance
+  Extras
+  Cleaning
+  Bill
+}
+
+enum SubscriptionState {
+  ACTIVE
+  PAUSED
+}
+
+model User {
+  id          String                 @id @default(cuid())
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  name        String
+  email       String                 @unique
+  hash        String
+  platform    Boolean                @default(false)
+  active      Boolean                @default(true)
+  mustReset   Boolean                @default(false)
+  memberships RestaurantMembership[]
+  sessions    StaffSession[]
+  requests    ServiceRequest[]
+  events      AuditLog[]
+  payments    Payment[]
+}
+
+model StaffSession {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  digest    String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires   DateTime
+
+  @@index([expires])
+}
+
+model Restaurant {
+  id        String                 @id @default(cuid())
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+  name      String
+  active    Boolean                @default(true)
+  demo      Boolean                @default(false)
+  branches  Branch[]
+  members   RestaurantMembership[]
+}
+
+model RestaurantMembership {
+  id           String     @id @default(cuid())
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  userId       String
+  restaurantId String
+  branchId     String
+  role         Role
+  active       Boolean    @default(true)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  branch       Branch     @relation(fields: [branchId], references: [id])
+  user         User       @relation(fields: [userId], references: [id])
+
+  @@unique([userId, branchId])
+  @@index([restaurantId])
+}
+
+model Branch {
+  id           String                 @id @default(cuid())
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  name         String
+  restaurantId String
+  restaurant   Restaurant             @relation(fields: [restaurantId], references: [id])
+  taxBps       Int                    @default(500)
+  serviceBps   Int                    @default(300)
+  tables       Table[]
+  members      RestaurantMembership[]
+  categories   MenuCategory[]
+  subscription Subscription?
+  events       AuditLog[]
+
+  @@unique([restaurantId, name])
+}
+
+model SubscriptionPlan {
+  id            String         @id @default(cuid())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  code          Plan           @unique
+  monthly       Int
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String            @id @default(cuid())
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  branchId  String            @unique
+  branch    Branch            @relation(fields: [branchId], references: [id])
+  plan      Plan
+  tier      SubscriptionPlan  @relation(fields: [plan], references: [code])
+  status    SubscriptionState @default(ACTIVE)
+  requested Plan?
+}
+
+model Table {
+  id        String          @id @default(cuid())
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  name      String
+  branchId  String
+  branch    Branch          @relation(fields: [branchId], references: [id])
+  capacity  Int             @default(4)
+  token     String          @unique
+  active    Boolean         @default(true)
+  visits    DiningSession[]
+
+  @@unique([branchId, name])
+}
+
+model DiningSession {
+  id        String           @id @default(cuid())
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  tableId   String
+  table     Table            @relation(fields: [tableId], references: [id])
+  closedAt  DateTime?
+  guests    GuestSession[]
+  orders    Order[]
+  requests  ServiceRequest[]
+  bill      Bill?
+  feedback  Feedback?
+
+  @@index([tableId, closedAt])
+  @@index([createdAt])
+}
+
+model GuestSession {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  visitId   String
+  visit     DiningSession @relation(fields: [visitId], references: [id])
+  digest    String        @unique
+  expires   DateTime
+
+  @@index([visitId])
+}
+
+model MenuCategory {
+  id        String     @id @default(cuid())
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  branchId  String
+  branch    Branch     @relation(fields: [branchId], references: [id])
+  name      String
+  items     MenuItem[]
+
+  @@unique([branchId, name])
+}
+
+model MenuItem {
+  id          String          @id @default(cuid())
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  categoryId  String
+  category    MenuCategory    @relation(fields: [categoryId], references: [id])
+  name        String
+  description String
+  price       Int
+  image       Int
+  minutes     Int
+  veg         Boolean         @default(false)
+  spice       Int             @default(0)
+  allergens   String          @default("")
+  featured    Boolean         @default(false)
+  available   Boolean         @default(true)
+  archived    Boolean         @default(false)
+  groups      ModifierGroup[]
+  purchases   OrderItem[]
+
+  @@index([categoryId, archived])
+}
+
+model ModifierGroup {
+  id         String           @id @default(cuid())
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  menuItemId String
+  item       MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  name       String
+  required   Boolean
+  multiple   Boolean
+  options    ModifierOption[]
+
+  @@index([menuItemId])
+}
+
+model ModifierOption {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  groupId   String
+  group     ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name      String
+  price     Int
+
+  @@index([groupId])
+}
+
+model Order {
+  id        String               @id @default(cuid())
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  number    Int                  @unique @default(autoincrement())
+  visitId   String
+  visit     DiningSession        @relation(fields: [visitId], references: [id])
+  key       String
+  status    Stage                @default(PENDING)
+  notes     String               @default("")
+  subtotal  Int
+  tax       Int
+  service   Int
+  total     Int
+  minutes   Int
+  items     OrderItem[]
+  history   OrderStatusHistory[]
+
+  @@unique([visitId, key])
+  @@index([createdAt, status])
+}
+
+model OrderItem {
+  id         String              @id @default(cuid())
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  orderId    String
+  order      Order               @relation(fields: [orderId], references: [id])
+  menuItemId String
+  item       MenuItem            @relation(fields: [menuItemId], references: [id])
+  name       String
+  category   String
+  unitPrice  Int
+  quantity   Int
+  notes      String              @default("")
+  ready      Boolean             @default(false)
+  modifiers  OrderItemModifier[]
+
+  @@index([orderId])
+  @@index([menuItemId])
+}
+
+model OrderItemModifier {
+  id          String    @id @default(cuid())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+  name        String
+  price       Int
+
+  @@index([orderItemId])
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  status    Stage
+  reason    String?
+
+  @@index([orderId, createdAt])
+}
+
+model ServiceRequest {
+  id         String        @id @default(cuid())
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  type       RequestType
+  visitId    String
+  visit      DiningSession @relation(fields: [visitId], references: [id])
+  status     RequestState  @default(OPEN)
+  waiterId   String?
+  waiter     User?         @relation(fields: [waiterId], references: [id])
+  resolvedAt DateTime?
+
+  @@index([visitId, status])
+}
+
+model Bill {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  visitId   String        @unique
+  visit     DiningSession @relation(fields: [visitId], references: [id])
+  method    Method?
+  subtotal  Int
+  tax       Int
+  service   Int
+  total     Int
+  payment   Payment?
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  billId    String   @unique
+  bill      Bill     @relation(fields: [billId], references: [id])
+  amount    Int
+  method    Method
+  staffId   String
+  staff     User     @relation(fields: [staffId], references: [id])
+  refunded  Boolean  @default(false)
+
+  @@index([createdAt])
+}
+
+model Feedback {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  visitId   String        @unique
+  visit     DiningSession @relation(fields: [visitId], references: [id])
+  overall   Int
+  food      Int
+  service   Int
+  comment   String
+
+  @@index([createdAt])
+}
+
+model DemoRequest {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  name       String
+  email      String
+  restaurant String
+
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  branchId  String?
+  branch    Branch?  @relation(fields: [branchId], references: [id])
+  action    String
+  subject   String?
+
+  @@index([branchId, createdAt])
+}
+
+model RateLimit {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  key       String   @unique
+  hits      Int
+  expires   DateTime
+
+  @@index([expires])
+}

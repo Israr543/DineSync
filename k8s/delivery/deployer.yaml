@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: delivery}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: delivery}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [web]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: delivery}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: delivery}
+subjects: [{kind: ServiceAccount, name: delivery, namespace: dinesync}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: delivery}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: delivery}
+  template:
+    metadata:
+      labels: {app: delivery}
+    spec:
+      serviceAccountName: delivery
+      securityContext: {runAsUser: 1000, runAsNonRoot: true}
+      containers:
+        - name: reconcile
+          image: node:22-bookworm-slim
+          command: [node, /config/reconcile.mjs]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: script, mountPath: /config}]
+      volumes:
+        - name: script
+          configMap: {name: reconcile}
