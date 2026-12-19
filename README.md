@@ -90,6 +90,7 @@ Use the [Kubernetes instructions](docs/DEPLOYMENT.md) for local installation, ma
 
 Today the app polls every four seconds, uses a curated local image library and supports simulated settlement. Receipts are table-level and splitting is illustrative. Forecasts are statistical baselines. Future work includes a payment provider, independent field evaluation of waiting times, inventory integration and a managed backup and recovery drill.
 
-## Project credit
+## Project team
 
-M Israr ul Haq is the named submitter. Development was assisted by Codex. Use the reviewed pull request history for change attribution. No unverified teammate roles are attributed here.
+- M Israr ul Haq
+- Haseeb Anwar
